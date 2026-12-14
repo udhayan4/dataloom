@@ -458,6 +458,8 @@ const HomeScreen = () => {
       const projectId = data.project_id;
 
       if (projectId) {
+        handleCloseModal();
+        fetchRecentProjects();
         navigate(`/workspace/${projectId}`);
       } else {
         showToast("Error: Project ID is undefined.", "error");
@@ -469,9 +471,27 @@ const HomeScreen = () => {
         return;
       }
       console.error("Error uploading file:", error);
+      const rawDetail = (error as { response?: { data?: { detail?: unknown } } })?.response?.data
+        ?.detail;
+      const detailMessage = Array.isArray(rawDetail)
+        ? rawDetail
+            .map((item) =>
+              typeof item === "string"
+                ? item
+                : (item as { msg?: string })?.msg || JSON.stringify(item),
+            )
+            .filter(Boolean)
+            .join("; ")
+        : typeof rawDetail === "string"
+          ? rawDetail
+          : rawDetail && typeof rawDetail === "object"
+            ? (rawDetail as { msg?: string; message?: string }).msg ||
+              (rawDetail as { message?: string }).message ||
+              JSON.stringify(rawDetail)
+            : "";
       const message =
         uploadLimitError(error, fileUpload, maxUploadSizeBytes) ||
-        (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        detailMessage ||
         "Error uploading file. Please try again.";
       showToast(message, "error");
     } finally {
@@ -479,9 +499,6 @@ const HomeScreen = () => {
       setUploadProgress(null);
       setIsSubmitting(false);
     }
-
-    handleCloseModal();
-    fetchRecentProjects();
   };
 
   const handleFileUpload = (fileOrEvent: File | ChangeEvent<HTMLInputElement>) => {
